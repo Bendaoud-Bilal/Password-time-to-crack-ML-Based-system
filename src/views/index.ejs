@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Password Freeze - Time-to-Crack Prediction</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Password<span>Freeze</span></h1>
+      <p class="tagline">Time-to-Crack Prediction Engine</p>
+    </header>
+
+    <!-- Password Analyzer Card -->
+    <div class="card">
+      <div class="card-label">Analyze Password</div>
+      <div class="input-wrapper">
+        <input 
+          type="password" 
+          id="passwordInput" 
+          class="password-input" 
+          placeholder="Enter password to analyze..."
+          autocomplete="off"
+        >
+        <button type="button" id="toggleVisibility" class="toggle-visibility" title="Toggle visibility">
+          <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <svg id="eyeOffIcon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          </svg>
+        </button>
+      </div>
+      
+      <div id="result" class="result-display">
+        <!-- Time-to-Crack Prediction Section -->
+        <div class="crack-time">
+          <div class="crack-time-label">Estimated Crack Time</div>
+          <div class="crack-time-explanation">
+            How long it would take a computer to crack this password using offline slow hashing (10,000 guesses/second)
+          </div>
+          <div id="crackTime" class="crack-time-value">-</div>
+        </div>
+        
+        <div class="score-bar">
+          <div id="scoreFill" class="score-fill"></div>
+        </div>
+        <div id="scoreLabel" class="score-label">-</div>
+        
+        <div id="feedback" class="feedback" style="display: none;">
+          <div class="feedback-title">Suggestions</div>
+          <div id="feedbackText" class="feedback-text"></div>
+        </div>
+        
+        <!-- Save Button -->
+        <button id="saveBtn" class="save-btn" style="display: none;">
+          Save Analysis
+        </button>
+      </div>
+    </div>
+
+    <!-- Password Generator Card -->
+    <div class="card" style="animation-delay: 0.15s;">
+      <div class="card-label">Generate Secure Password</div>
+      
+      <div style="display: flex; gap: 0.75rem; margin-bottom: 1.25rem;">
+        <input 
+          type="number" 
+          id="length" 
+          class="password-input" 
+          value="16" 
+          min="8" 
+          max="64"
+          style="width: 100px;"
+        >
+        <button id="generateBtn" class="password-input" style="width: auto; background: var(--accent); color: var(--bg-primary); font-weight: 600; cursor: pointer; border: none;">
+          Generate
+        </button>
+      </div>
+      
+      <div style="display: flex; gap: 1.5rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
+        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-secondary); cursor: pointer;">
+          <input type="checkbox" id="optUppercase" checked style="accent-color: var(--accent);"> Uppercase
+        </label>
+        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-secondary); cursor: pointer;">
+          <input type="checkbox" id="optLowercase" checked style="accent-color: var(--accent);"> Lowercase
+        </label>
+        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-secondary); cursor: pointer;">
+          <input type="checkbox" id="optNumbers" checked style="accent-color: var(--accent);"> Numbers
+        </label>
+        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-secondary); cursor: pointer;">
+          <input type="checkbox" id="optSymbols" checked style="accent-color: var(--accent);"> Symbols
+        </label>
+      </div>
+      
+      <div id="generatedPassword" class="password-input" style="background: var(--bg-tertiary); text-align: center; word-break: break-all; min-height: 3.5rem; display: flex; align-items: center; justify-content: center; color: var(--accent);">
+        Click Generate
+      </div>
+    </div>
+
+    <!-- Recent Analyses Card -->
+    <div class="card history-card" style="animation-delay: 0.3s;">
+      <div class="card-label">Recent Analyses</div>
+      <div id="history">
+        <div class="empty-state">No analyses yet</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // JavaScript for interactivity
+    const passwordInput = document.getElementById("passwordInput");
+    const result = document.getElementById("result");
+    const scoreFill = document.getElementById("scoreFill");
+    const scoreLabel = document.getElementById("scoreLabel");
+    const crackTime = document.getElementById("crackTime");
+    const feedback = document.getElementById("feedback");
+    const feedbackText = document.getElementById("feedbackText");
+    const saveBtn = document.getElementById("saveBtn");
+    const toggleVisibility = document.getElementById("toggleVisibility");
+    const eyeIcon = document.getElementById("eyeIcon");
+    const eyeOffIcon = document.getElementById("eyeOffIcon");
+    
+    let currentAnalysisData = null;
+    let currentPassword = "";
+    
+    // Toggle password visibility
+    toggleVisibility.addEventListener("click", () => {
+      const isPassword = passwordInput.type === "password";
+      passwordInput.type = isPassword ? "text" : "password";
+      eyeIcon.style.display = isPassword ? "none" : "block";
+      eyeOffIcon.style.display = isPassword ? "block" : "none";
+    });
+    
+    let debounceTimer;
+    passwordInput.addEventListener("input", () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(analyze, 300);
+    });
+    
+    async function analyze() {
+      const password = passwordInput.value;
+      if (!password) {
+        result.classList.remove("visible");
+        saveBtn.style.display = "none";
+        return;
+      }
+      
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password, save: false })
+        });
+        
+        const data = await res.json();
+        currentAnalysisData = data;
+        currentPassword = password;
+        
+        result.classList.add("visible");
+        scoreFill.className = "score-fill score-" + data.score;
+        
+        const labels = ["Very Weak", "Weak", "Fair", "Strong", "Very Strong"];
+        scoreLabel.textContent = labels[data.score];
+        scoreLabel.className = "score-label score-" + data.score;
+        
+        crackTime.textContent = data.crack_time;
+        
+        if (data.feedback.warning || data.feedback.suggestions.length > 0) {
+          feedback.style.display = "block";
+          let feedbackHtml = "";
+          if (data.feedback.warning) {
+            feedbackHtml += "<strong>" + data.feedback.warning + "</strong><br>";
+          }
+          feedbackHtml += data.feedback.suggestions.join("<br>");
+          feedbackText.innerHTML = feedbackHtml || "No specific suggestions";
+        } else {
+          feedback.style.display = "none";
+        }
+        
+        saveBtn.style.display = "block";
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    
+    // Save button handler
+    saveBtn.addEventListener("click", async () => {
+      if (!currentPassword || !currentAnalysisData) return;
+      
+      try {
+        await fetch("/api/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            password: currentPassword, 
+            result: currentAnalysisData 
+          })
+        });
+        
+        saveBtn.textContent = "Saved!";
+        saveBtn.disabled = true;
+        loadHistory();
+        
+        setTimeout(() => {
+          saveBtn.textContent = "Save Analysis";
+          saveBtn.disabled = false;
+        }, 2000);
+      } catch (e) {
+        console.error(e);
+      }
+    });
+    
+    // Generator
+    const generateBtn = document.getElementById("generateBtn");
+    generateBtn.addEventListener("click", async () => {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          length: parseInt(document.getElementById("length").value),
+          options: {
+            uppercase: document.getElementById("optUppercase").checked,
+            lowercase: document.getElementById("optLowercase").checked,
+            numbers: document.getElementById("optNumbers").checked,
+            symbols: document.getElementById("optSymbols").checked
+          }
+        })
+      });
+      
+      const data = await res.json();
+      document.getElementById("generatedPassword").textContent = data.password;
+    });
+    
+    // Load history on page load
+    (async () => {
+      try {
+        const res = await fetch("/api/history");
+        const history = await res.json();
+        if (history.length > 0) {
+          document.getElementById("history").innerHTML = '<ul class="history-list">' + history.map(h => 
+            `<li class="history-item">
+              <span class="history-password">${h.password.substring(0, 20)}${h.password.length > 20 ? '...' : ''}</span>
+              <span class="history-crack">${h.crack_time}</span>
+              <span class="history-score s${h.score}"></span>
+            </li>`
+          ).join('') + '</ul>';
+        }
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>

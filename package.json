@@ -1,0 +1,13 @@
+{
+  "name": "passwordfreeze",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "dev": "bun --watch src/index.ts"
+  },
+  "dependencies": {
+    "ejs": "^3.1.9",
+    "zxcvbn": "^4.4.2"
+  }
+}
